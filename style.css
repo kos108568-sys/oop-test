@@ -293,7 +293,11 @@ summary { cursor: pointer; font-weight: 700; }
   color: #6f390b;
   border-color: #eac784;
 }
-.exam-active fieldset { user-select: none; }
+.exam-active fieldset {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
 .fullscreen-required #app { visibility: hidden; }
 #fullscreen-lock {
   width: min(100% - 32px, 460px);

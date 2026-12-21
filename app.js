@@ -33,17 +33,17 @@ function showWarnings() {
   const {count, penalty} = warningScore();
   const summary = 'Предупреждений: ' + count + ' · Штраф в баллах: ' + penalty + '.';
   document.querySelector('#fullscreen-warnings').textContent = summary;
-  status.textContent = summary + (lastWarning ? ' ' + warningMessages[lastWarning] : '');
+  status.textContent = summary + (lastWarning ? ' ' + lastWarning : '');
   status.classList.toggle('has-warnings', count > 0);
   const fullscreen = app.querySelector('#fullscreen');
   if (fullscreen) fullscreen.hidden = !document.fullscreenEnabled || Boolean(document.fullscreenElement);
 }
 
-function warn(reason) {
+function warn(reason, message = warningMessages[reason]) {
   if (!examActive || attempt.submissionId || attempt.finished) return;
   attempt.warnings ??= {};
   attempt.warnings[reason] = (attempt.warnings[reason] ?? 0) + 1;
-  lastWarning = reason;
+  lastWarning = message;
   save();
   showWarnings();
 }
@@ -121,6 +121,16 @@ for (const [eventName, reason] of Object.entries(guardedEvents)) {
     warn(reason);
   });
 }
+
+document.addEventListener('selectionchange', () => {
+  if (!examActive || fullscreenLock.open) return;
+  const question = app.querySelector('fieldset');
+  const selection = document.getSelection();
+  if (!question || !selection?.rangeCount || selection.isCollapsed || !selection.toString().trim()) return;
+  if (!selection.getRangeAt(0).intersectsNode(question)) return;
+  selection.removeAllRanges();
+  warn('clipboard', 'Выделение текста вопроса и вариантов ответа заблокировано.');
+});
 
 document.addEventListener('keydown', event => {
   if (!examActive) return;

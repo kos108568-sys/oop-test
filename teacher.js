@@ -47,7 +47,7 @@ function render() {
         ['Уход из окна', counts.away],
         ['Выход из полного экрана', counts.fullscreen],
         ['Контекстное меню', counts.menu],
-        ['Буфер обмена', counts.clipboard],
+        ['Выделение и буфер обмена', counts.clipboard],
         ['Команды браузера', counts.shortcut],
       ].filter(([, count]) => count > 0).map(([label, count]) => label + ': ' + count).join(' · ');
       breakdown.className = 'warning-breakdown';
