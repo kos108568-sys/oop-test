@@ -1,0 +1,218 @@
+﻿const groups = {1: 'Группа 1', 2: 'Группа 2', 3: 'Группа 3', 4: 'Группа 4'};
+const group = new URLSearchParams(location.search).get('group');
+const app = document.querySelector('#app');
+const key = 'oop-csharp-v1-group-' + group;
+const total = questions.length;
+let saved = true;
+let attempt;
+
+function load() {
+  try {
+    return JSON.parse(localStorage.getItem(key));
+  } catch {
+    return null;
+  }
+}
+
+function save() {
+  try {
+    localStorage.setItem(key, JSON.stringify(attempt));
+  } catch {
+    saved = false;
+  }
+}
+
+function shuffle(values) {
+  for (let i = values.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [values[i], values[j]] = [values[j], values[i]];
+  }
+  return values;
+}
+
+function setScreen(html, focus = 'h1') {
+  app.innerHTML = html;
+  const heading = app.querySelector(focus);
+  if (heading) {
+    heading.tabIndex = -1;
+    heading.focus({preventScroll: true});
+  }
+}
+
+function home() {
+  setScreen(`
+    <section class="hero">
+      <h1>Основы ООП в C#</h1>
+      <p>100 вопросов по классам, принципам ООП, интерфейсам, делегатам и LINQ.</p>
+    </section>
+    <h2 class="section-title">Выберите свою группу</h2>
+    <nav class="groups" aria-label="Группы">
+      ${Object.entries(groups).map(([id, name]) =>
+        `<a class="group" href="?group=${id}">${name}<span aria-hidden="true">→</span></a>`).join('')}
+    </nav>`);
+}
+
+function start() {
+  setScreen(`
+    <section class="panel narrow stack">
+      <a href="./">← Все группы</a>
+      <div class="topic">${groups[group]}</div>
+      <h1>Тест по ООП</h1>
+      <p>В тесте ${total} вопросов. В каждом вопросе выберите один ответ. По окончании можно скачать отчёт.</p>
+      <form class="stack">
+        <label>Имя и фамилия<input name="student" type="text" required maxlength="100" autocomplete="name"></label>
+        <div><button class="primary">Начать тест</button></div>
+      </form>
+    </section>`);
+  app.querySelector('form').addEventListener('submit', (event) => {
+    event.preventDefault();
+    const input = event.currentTarget.elements.student;
+    const student = input.value.trim();
+    if (!student) {
+      input.value = '';
+      input.reportValidity();
+      return;
+    }
+    attempt = {
+      student,
+      current: 0,
+      answers: {},
+      order: shuffle(questions.map((_, index) => index)),
+      options: questions.map(() => shuffle([0, 1, 2, 3])),
+      finished: null,
+    };
+    save();
+    quiz();
+  });
+}
+
+function quiz() {
+  const position = attempt.current;
+  const index = attempt.order[position];
+  const question = questions[index];
+  const selected = attempt.answers[index];
+  const count = Object.keys(attempt.answers).length;
+  const navOpen = app.querySelector('details')?.open ?? matchMedia('(min-width: 701px)').matches;
+  setScreen(`
+    <div class="test-layout">
+      <div class="row"><a href="./">← Все группы</a><strong>${groups[group]}</strong></div>
+      <section class="panel stack">
+        <div class="row"><strong>Вопрос ${position + 1} из ${total}</strong><span class="muted" id="count" aria-live="polite">Отвечено ${count} из ${total}</span></div>
+        <progress max="${total}" value="${count}" aria-label="Отвечено вопросов"></progress>
+        <p class="topic" id="topic"></p>
+        <fieldset>
+          <legend></legend>
+          <div id="options"></div>
+        </fieldset>
+        <div class="row">
+          <button id="back" ${position === 0 ? 'disabled' : ''}>Назад</button>
+          <button id="next" class="primary">${position === total - 1 ? 'К завершению' : 'Далее'}</button>
+        </div>
+        <p class="muted" id="storage" ${saved ? 'hidden' : ''}>Браузер не сохраняет черновик. Оставьте вкладку открытой до завершения.</p>
+      </section>
+      <aside class="panel">
+        <details ${navOpen ? 'open' : ''}>
+          <summary>Все вопросы</summary>
+          <nav class="navigator" aria-label="Переход к вопросу">
+            ${attempt.order.map((id, step) => `<button data-step="${step}" ${id in attempt.answers ? 'class="answered"' : ''} ${step === position ? 'aria-current="step"' : ''}>${step + 1}</button>`).join('')}
+          </nav>
+        </details>
+        <button id="finish" style="margin-top: 14px">Завершить тест</button>
+      </aside>
+    </div>`, 'legend');
+  app.querySelector('#topic').textContent = question.topic;
+  app.querySelector('legend').textContent = question.question;
+  const options = app.querySelector('#options');
+  for (const [slot, value] of attempt.options[index].entries()) {
+    const label = document.createElement('label');
+    const input = document.createElement('input');
+    label.className = 'option';
+    input.type = 'radio';
+    input.name = 'answer';
+    input.value = value;
+    input.checked = selected === value;
+    label.append(input, document.createTextNode(String.fromCharCode(65 + slot) + '. ' + question.options[value]));
+    options.append(label);
+  }
+  options.addEventListener('change', (event) => {
+    attempt.answers[index] = Number(event.target.value);
+    save();
+    const answered = Object.keys(attempt.answers).length;
+    app.querySelector('#count').textContent = 'Отвечено ' + answered + ' из ' + total;
+    app.querySelector('progress').value = answered;
+    app.querySelector('[aria-current="step"]').classList.add('answered');
+    app.querySelector('#storage').hidden = saved;
+  });
+  app.querySelector('.navigator').addEventListener('click', (event) => {
+    if (event.target.matches('button')) go(Number(event.target.dataset.step));
+  });
+  app.querySelector('#back').onclick = () => go(position - 1);
+  app.querySelector('#next').onclick = () => position === total - 1 ? finish() : go(position + 1);
+  app.querySelector('#finish').onclick = finish;
+}
+
+function go(position) {
+  attempt.current = position;
+  save();
+  quiz();
+  window.scrollTo(0, 0);
+}
+
+function finish() {
+  const remaining = total - Object.keys(attempt.answers).length;
+  setScreen(`
+    <section class="panel narrow stack">
+      <h1>Завершить тест?</h1>
+      <p>${remaining ? 'Вопросов без ответа: ' + remaining + '. За них начисляется 0 баллов.' : 'Вы ответили на все вопросы.'}</p>
+      <div class="row"><button id="return">Вернуться к тесту</button><button class="primary" id="confirm">Показать результат</button></div>
+    </section>`);
+  app.querySelector('#return').onclick = quiz;
+  app.querySelector('#confirm').onclick = () => {
+    attempt.finished = new Date().toISOString();
+    save();
+    result();
+  };
+  window.scrollTo(0, 0);
+}
+
+function result() {
+  const correct = questions.filter((q, index) => attempt.answers[index] === q.answer).length;
+  const answered = Object.keys(attempt.answers).length;
+  const percent = Math.round(correct / total * 100);
+  setScreen(`
+    <section class="panel narrow stack">
+      <a href="./">← Все группы</a>
+      <div class="topic">${groups[group]}</div>
+      <h1>Результат теста</h1>
+      <p id="student"></p>
+      <p class="score">${correct} из ${total}</p>
+      <p>${percent}% верных ответов · Отвечено на ${answered} из ${total}</p>
+      <div class="row"><button id="download" class="primary">Скачать отчёт</button><button id="restart">Новая попытка</button></div>
+    </section>`);
+  app.querySelector('#student').textContent = attempt.student;
+  app.querySelector('#download').onclick = () => {
+    const date = new Date(attempt.finished).toLocaleString('ru-RU');
+    const report = ['Тест по основам ООП в C#', groups[group], 'Учащийся: ' + attempt.student,
+      'Дата завершения: ' + date, 'Баллы: ' + correct + ' из ' + total + ' (' + percent + '%)',
+      'Отвечено: ' + answered + ' из ' + total, ''].join('\r\n');
+    const url = URL.createObjectURL(new Blob(['\uFEFF', report], {type: 'text/plain;charset=utf-8'}));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'oop-result-group-' + group + '.txt';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+  app.querySelector('#restart').onclick = () => {
+    if (confirm('Начать новую попытку? Сохранённый результат будет удалён после начала теста.')) start();
+  };
+}
+
+if (Object.hasOwn(groups, group)) {
+  attempt = load();
+  if (attempt?.finished) result();
+  else if (attempt) quiz();
+  else start();
+} else {
+  home();
+}
+
