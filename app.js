@@ -3,6 +3,7 @@ const group = new URLSearchParams(location.search).get('group');
 const app = document.querySelector('#app');
 const key = 'oop-csharp-v1-group-' + group;
 const total = questions.length;
+const databaseEnabled = Boolean(databaseConfig.projectId);
 let saved = true;
 let attempt;
 
@@ -59,7 +60,9 @@ function start() {
       <div class="topic">${groups[group]}</div>
       <h1>Тест по ООП</h1>
       <p>В тесте ${total} вопросов. В каждом вопросе выберите один ответ. По окончании можно скачать отчёт.</p>
-      <p class="muted">Ответы сохраняются в этом браузере. Чтобы передать результат преподавателю, скачайте отчёт и отправьте его.</p>
+      <p class="muted">${databaseEnabled
+        ? 'Черновик сохраняется в браузере. После завершения имя, группа, ответы и балл попадут в журнал преподавателя.'
+        : 'Облачный журнал пока не подключён. Результат можно скачать после теста.'}</p>
       <form class="stack">
         <label>Имя и фамилия<input name="student" type="text" required maxlength="100" autocomplete="name"></label>
         <div><button class="primary">Начать тест</button></div>
@@ -174,20 +177,68 @@ function finish() {
     <section class="panel narrow stack">
       <h1>Завершить тест?</h1>
       <p>${remaining ? 'Вопросов без ответа: ' + remaining + '. За них начисляется 0 баллов.' : 'Вы ответили на все вопросы.'}</p>
-      <div class="row"><button id="return">Вернуться к тесту</button><button class="primary" id="confirm">Показать результат</button></div>
+      <p id="submission-status" role="status" hidden></p>
+      <div class="row">
+        <button id="return" ${attempt.submissionId ? 'hidden' : ''}>Вернуться к тесту</button>
+        <button class="primary" id="confirm">${databaseEnabled ? 'Отправить результат' : 'Показать результат'}</button>
+      </div>
     </section>`);
   app.querySelector('#return').onclick = quiz;
-  app.querySelector('#confirm').onclick = () => {
-    attempt.finished = new Date().toISOString();
-    save();
-    result();
-  };
+  app.querySelector('#confirm').onclick = submit;
   window.scrollTo(0, 0);
 }
 
+async function submit() {
+  if (databaseEnabled) {
+    const button = app.querySelector('#confirm');
+    const status = app.querySelector('#submission-status');
+    button.disabled = true;
+    app.querySelector('#return').hidden = true;
+    status.hidden = false;
+    status.textContent = 'Сохраняем результат…';
+    try {
+      attempt.submissionId ??= crypto.randomUUID();
+      attempt.submissionTime ??= new Date().toISOString();
+      save();
+      const answers = questions.map((_, index) => attempt.answers[index] ?? -1);
+      const correct = answers.filter((answer, index) => answer === questions[index].answer).length;
+      const answered = answers.filter(answer => answer !== -1).length;
+      const documentUrl = 'https://firestore.googleapis.com/v1/projects/' +
+        databaseConfig.projectId + '/databases/(default)/documents/oop_attempts/' + attempt.submissionId;
+      const response = await fetch(documentUrl, {
+        method: 'PATCH',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({fields: {
+          group: {stringValue: groups[group]},
+          student: {stringValue: attempt.student},
+          answers: {arrayValue: {values: answers.map(answer => ({integerValue: String(answer)}))}},
+          correct: {integerValue: String(correct)},
+          answered: {integerValue: String(answered)},
+          submittedAt: {timestampValue: attempt.submissionTime},
+        }}),
+        signal: AbortSignal.timeout(15000),
+      });
+      if (!response.ok) throw new Error('Submission failed');
+      const document = await response.json();
+      if (!Number.isFinite(Date.parse(document.createTime))) throw new Error('Invalid receipt');
+      attempt.receipt = {correct, answered};
+      attempt.finished = document.createTime;
+    } catch {
+      status.textContent = 'Подтверждение от базы не получено. Повторите отправку.';
+      button.disabled = false;
+      button.textContent = 'Повторить отправку';
+      return;
+    }
+  } else {
+    attempt.finished = new Date().toISOString();
+  }
+  save();
+  result();
+}
+
 function result() {
-  const correct = questions.filter((q, index) => attempt.answers[index] === q.answer).length;
-  const answered = Object.keys(attempt.answers).length;
+  const correct = attempt.receipt?.correct ?? questions.filter((q, index) => attempt.answers[index] === q.answer).length;
+  const answered = attempt.receipt?.answered ?? Object.keys(attempt.answers).length;
   const percent = Math.round(correct / total * 100);
   setScreen(`
     <section class="panel narrow stack">
@@ -197,6 +248,7 @@ function result() {
       <p id="student"></p>
       <p class="score">${correct} из ${total}</p>
       <p>${percent}% верных ответов · Отвечено на ${answered} из ${total}</p>
+      <p class="muted">${attempt.receipt ? 'Результат сохранён в журнале преподавателя.' : 'Результат сохранён только в этом браузере.'}</p>
       <div class="row"><button id="download" class="primary">Скачать отчёт</button><button id="restart">Новая попытка</button></div>
     </section>`);
   app.querySelector('#student').textContent = attempt.student;
@@ -220,6 +272,7 @@ function result() {
 if (Object.hasOwn(groups, group)) {
   attempt = load();
   if (attempt?.finished) result();
+  else if (attempt?.submissionId) finish();
   else if (attempt) quiz();
   else start();
 } else {
