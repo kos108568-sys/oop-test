@@ -40,7 +40,7 @@ service cloud.firestore {
         && counts.shortcut is int && counts.shortcut >= 0
         && attempt.warnings is int
         && attempt.warnings == counts.away + counts.fullscreen + counts.menu + counts.clipboard + counts.shortcut
-        && attempt.penalty is int && attempt.penalty == (attempt.warnings > 0 ? attempt.warnings - 1 : 0)
+        && attempt.penalty is int && attempt.penalty == (attempt.warnings > 0 ? 3 * (attempt.warnings - 1) : 0)
         && attempt.finalScore is int
         && attempt.finalScore == (attempt.correct > attempt.penalty ? attempt.correct - attempt.penalty : 0);
     }

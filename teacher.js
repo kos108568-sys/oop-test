@@ -33,7 +33,7 @@ function render() {
     const row = tbody.insertRow();
     const total = attempt.total ?? 100;
     const date = attempt.submittedAt?.toDate();
-    const values = [attempt.student, attempt.group, (attempt.finalScore ?? attempt.correct) + ' из ' + total,
+    const values = [attempt.student, attempt.group, Math.round((attempt.finalScore ?? attempt.correct) / total * 100) + ' из 100',
       attempt.correct, attempt.warnings ?? '—', attempt.penalty ?? '—',
       attempt.answered + ' из ' + total, date ? dates.format(date) : '—'];
     for (const value of values) row.insertCell().textContent = value;
