@@ -55,10 +55,11 @@ function home() {
 function start() {
   setScreen(`
     <section class="panel narrow stack">
-      <a href="./">← Все группы</a>
+      <a href="./index.html">← Все группы</a>
       <div class="topic">${groups[group]}</div>
       <h1>Тест по ООП</h1>
       <p>В тесте ${total} вопросов. В каждом вопросе выберите один ответ. По окончании можно скачать отчёт.</p>
+      <p class="muted">Ответы сохраняются в этом браузере. Чтобы передать результат преподавателю, скачайте отчёт и отправьте его.</p>
       <form class="stack">
         <label>Имя и фамилия<input name="student" type="text" required maxlength="100" autocomplete="name"></label>
         <div><button class="primary">Начать тест</button></div>
@@ -95,7 +96,7 @@ function quiz() {
   const navOpen = app.querySelector('details')?.open ?? matchMedia('(min-width: 701px)').matches;
   setScreen(`
     <div class="test-layout">
-      <div class="row"><a href="./">← Все группы</a><strong>${groups[group]}</strong></div>
+      <div class="row"><a href="./index.html">← Все группы</a><strong>${groups[group]}</strong></div>
       <section class="panel stack">
         <div class="row"><strong>Вопрос ${position + 1} из ${total}</strong><span class="muted" id="count" aria-live="polite">Отвечено ${count} из ${total}</span></div>
         <progress max="${total}" value="${count}" aria-label="Отвечено вопросов"></progress>
@@ -119,9 +120,12 @@ function quiz() {
         </details>
         <button id="finish" style="margin-top: 14px">Завершить тест</button>
       </aside>
-    </div>`, 'legend');
+    </div>`);
   app.querySelector('#topic').textContent = question.topic;
-  app.querySelector('legend').textContent = question.question;
+  const legend = app.querySelector('legend');
+  legend.textContent = question.question;
+  legend.tabIndex = -1;
+  legend.focus({preventScroll: true});
   const options = app.querySelector('#options');
   for (const [slot, value] of attempt.options[index].entries()) {
     const label = document.createElement('label');
@@ -181,7 +185,7 @@ function result() {
   const percent = Math.round(correct / total * 100);
   setScreen(`
     <section class="panel narrow stack">
-      <a href="./">← Все группы</a>
+      <a href="./index.html">← Все группы</a>
       <div class="topic">${groups[group]}</div>
       <h1>Результат теста</h1>
       <p id="student"></p>
