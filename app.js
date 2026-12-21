@@ -4,8 +4,116 @@ const app = document.querySelector('#app');
 const key = 'oop-csharp-v1-group-' + group;
 const questionsPerAttempt = 30;
 const databaseEnabled = Boolean(databaseConfig.projectId);
+const warningMessages = {
+  away: 'Вкладка или окно теста потеряли фокус.',
+  fullscreen: 'Выполнен выход из полноэкранного режима.',
+  menu: 'Контекстное меню заблокировано.',
+  clipboard: 'Действие с буфером обмена заблокировано.',
+  shortcut: 'Команда браузера заблокирована.',
+};
 let saved = true;
 let attempt;
+let examActive = false;
+let away = false;
+let blurTimer;
+let fullscreenTimer;
+let lastDeparture = -Infinity;
+let lastWarning;
+
+function warningScore() {
+  const counts = attempt.warnings ?? {};
+  const count = Object.values(counts).reduce((sum, value) => sum + value, 0);
+  return {counts, count, penalty: Math.max(0, count - 1)};
+}
+
+function showWarnings() {
+  const status = app.querySelector('#exam-warnings');
+  if (!status) return;
+  const {count, penalty} = warningScore();
+  status.textContent = 'Предупреждений: ' + count + ' · Штраф в баллах: ' + penalty + '.' +
+    (lastWarning ? ' ' + warningMessages[lastWarning] : '');
+  status.classList.toggle('has-warnings', count > 0);
+  const fullscreen = app.querySelector('#fullscreen');
+  if (fullscreen) fullscreen.hidden = !document.fullscreenEnabled || Boolean(document.fullscreenElement);
+}
+
+function warn(reason) {
+  if (!examActive || attempt.submissionId || attempt.finished) return;
+  attempt.warnings ??= {};
+  attempt.warnings[reason] = (attempt.warnings[reason] ?? 0) + 1;
+  lastWarning = reason;
+  save();
+  showWarnings();
+}
+
+function enterFullscreen() {
+  if (document.fullscreenEnabled && !document.fullscreenElement) {
+    document.documentElement.requestFullscreen().catch(() => {});
+  }
+}
+
+function markAway() {
+  if (!examActive || away) return;
+  away = true;
+  if (performance.now() - lastDeparture > 1000) {
+    lastDeparture = performance.now();
+    warn('away');
+  }
+}
+
+function restoreFocus() {
+  clearTimeout(blurTimer);
+  if (!document.hidden && document.hasFocus()) away = false;
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) markAway();
+  else restoreFocus();
+});
+window.addEventListener('blur', () => {
+  if (examActive) blurTimer = setTimeout(() => {
+    if (!document.hasFocus()) markAway();
+  }, 350);
+});
+window.addEventListener('focus', restoreFocus);
+window.addEventListener('pagehide', markAway);
+
+document.addEventListener('fullscreenchange', () => {
+  clearTimeout(fullscreenTimer);
+  showWarnings();
+  if (examActive && !document.fullscreenElement) {
+    fullscreenTimer = setTimeout(() => {
+      if (!away && performance.now() - lastDeparture > 1000) {
+        lastDeparture = performance.now();
+        warn('fullscreen');
+      }
+    }, 500);
+  }
+});
+
+const guardedEvents = {contextmenu: 'menu', copy: 'clipboard', cut: 'clipboard', paste: 'clipboard', dragstart: 'clipboard'};
+for (const [eventName, reason] of Object.entries(guardedEvents)) {
+  document.addEventListener(eventName, event => {
+    if (!examActive) return;
+    event.preventDefault();
+    warn(reason);
+  });
+}
+
+document.addEventListener('keydown', event => {
+  if (!examActive) return;
+  const key = event.key.toLowerCase();
+  const command = event.ctrlKey || event.metaKey;
+  if (command && !event.shiftKey && ['c', 'x', 'v'].includes(key)) {
+    event.preventDefault();
+    if (!event.repeat) warn('clipboard');
+  } else if (key === 'f12' || (command && ['p', 's', 'u'].includes(key)) ||
+      (command && event.shiftKey && ['i', 'j', 'c'].includes(key))) {
+    event.preventDefault();
+    if (!event.repeat) warn('shortcut');
+  }
+});
+window.addEventListener('beforeprint', () => warn('shortcut'));
 
 function load() {
   try {
@@ -57,12 +165,14 @@ function home() {
 }
 
 function start() {
+  examActive = false;
   setScreen(`
     <section class="panel narrow stack">
       <a href="./index.html">← Все группы</a>
       <div class="topic">${groups[group]}</div>
       <h1>Тест по ООП</h1>
       <p>В тесте ${questionsPerAttempt} случайных вопросов. В каждом вопросе выберите один ответ. По окончании можно скачать отчёт.</p>
+      <p class="exam-notice">Оставайтесь на вкладке теста и в полноэкранном режиме, если он доступен. За уход со страницы, смену окна, выход из полного экрана и заблокированные действия выдаётся предупреждение. Первое без штрафа, каждое следующее снимает 1 балл.</p>
       <p class="muted">${databaseEnabled
         ? 'Черновик сохраняется в браузере. После завершения имя, группа, ответы и балл попадут в журнал преподавателя.'
         : 'Облачный журнал пока не подключён. Результат можно скачать после теста.'}</p>
@@ -87,13 +197,20 @@ function start() {
       order: shuffle(questions.map((_, index) => index)).slice(0, questionsPerAttempt),
       options: questions.map(() => shuffle([0, 1, 2, 3])),
       finished: null,
+      warnings: {},
     };
+    lastWarning = null;
+    away = false;
+    lastDeparture = -Infinity;
     save();
     quiz();
+    enterFullscreen();
   });
 }
 
 function quiz() {
+  examActive = true;
+  document.body.classList.add('exam-active');
   const total = attempt.order.length;
   const position = attempt.current;
   const index = attempt.order[position];
@@ -103,10 +220,11 @@ function quiz() {
   const navOpen = app.querySelector('details')?.open ?? matchMedia('(min-width: 701px)').matches;
   setScreen(`
     <div class="test-layout">
-      <div class="row"><a href="./index.html">← Все группы</a><strong>${groups[group]}</strong></div>
+      <div class="row"><strong>${groups[group]}</strong><button id="fullscreen" type="button" hidden>На весь экран</button></div>
       <section class="panel stack">
         <div class="row"><strong>Вопрос ${position + 1} из ${total}</strong><span class="muted" id="count" aria-live="polite">Отвечено ${count} из ${total}</span></div>
         <progress max="${total}" value="${count}" aria-label="Отвечено вопросов"></progress>
+        <p id="exam-warnings" class="exam-notice" role="status"></p>
         <p class="topic" id="topic"></p>
         <fieldset>
           <legend></legend>
@@ -129,6 +247,8 @@ function quiz() {
         <button id="finish">Завершить тест</button>
       </aside>
     </div>`);
+  showWarnings();
+  app.querySelector('#fullscreen').onclick = enterFullscreen;
   app.querySelector('#topic').textContent = question.topic;
   const legend = app.querySelector('legend');
   legend.textContent = question.question;
@@ -181,18 +301,25 @@ function finish() {
     <section class="panel narrow stack">
       <h1>Завершить тест?</h1>
       <p>${remaining ? 'Вопросов без ответа: ' + remaining + '. За них начисляется 0 баллов.' : 'Вы ответили на все вопросы.'}</p>
+      <p id="exam-warnings" class="exam-notice" role="status"></p>
       <p id="submission-status" role="status" hidden></p>
       <div class="row">
         <button id="return" ${attempt.submissionId ? 'hidden' : ''}>Вернуться к тесту</button>
         <button class="primary" id="confirm">${databaseEnabled ? 'Отправить результат' : 'Показать результат'}</button>
       </div>
     </section>`);
+  showWarnings();
   app.querySelector('#return').onclick = quiz;
   app.querySelector('#confirm').onclick = submit;
   window.scrollTo(0, 0);
 }
 
 async function submit() {
+  examActive = false;
+  document.body.classList.remove('exam-active');
+  clearTimeout(blurTimer);
+  clearTimeout(fullscreenTimer);
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   if (databaseEnabled) {
     const button = app.querySelector('#confirm');
     const status = app.querySelector('#submission-status');
@@ -209,6 +336,8 @@ async function submit() {
       const answers = questions.map((_, index) => selectedQuestions.has(index) ? (attempt.answers[index] ?? -1) : -2);
       const correct = answers.filter((answer, index) => answer === questions[index].answer).length;
       const answered = answers.filter(answer => answer >= 0).length;
+      const {counts, count, penalty} = warningScore();
+      const finalScore = Math.max(0, correct - penalty);
       const documentUrl = 'https://firestore.googleapis.com/v1/projects/' +
         databaseConfig.projectId + '/databases/(default)/documents/oop_attempts/' + attempt.submissionId;
       const response = await fetch(documentUrl, {
@@ -221,6 +350,12 @@ async function submit() {
           correct: {integerValue: String(correct)},
           answered: {integerValue: String(answered)},
           total: {integerValue: String(attempt.order.length)},
+          warnings: {integerValue: String(count)},
+          warningCounts: {mapValue: {fields: Object.fromEntries(
+            Object.keys(warningMessages).map(reason => [reason, {integerValue: String(counts[reason] ?? 0)}])
+          )}},
+          penalty: {integerValue: String(penalty)},
+          finalScore: {integerValue: String(finalScore)},
           submittedAt: {timestampValue: attempt.submissionTime},
         }}),
         signal: AbortSignal.timeout(15000),
@@ -228,7 +363,7 @@ async function submit() {
       if (!response.ok) throw new Error('Submission failed');
       const document = await response.json();
       if (!Number.isFinite(Date.parse(document.createTime))) throw new Error('Invalid receipt');
-      attempt.receipt = {correct, answered};
+      attempt.receipt = {correct, answered, finalScore};
       attempt.finished = document.createTime;
     } catch {
       status.textContent = 'Подтверждение от базы не получено. Повторите отправку.';
@@ -247,6 +382,8 @@ function result() {
   const total = attempt.order.length;
   const correct = attempt.receipt?.correct ?? questions.filter((q, index) => attempt.answers[index] === q.answer).length;
   const answered = attempt.receipt?.answered ?? Object.keys(attempt.answers).length;
+  const {count, penalty} = warningScore();
+  const finalScore = attempt.receipt?.finalScore ?? Math.max(0, correct - penalty);
   const percent = Math.round(correct / total * 100);
   setScreen(`
     <section class="panel narrow stack">
@@ -255,8 +392,9 @@ function result() {
       <h1>Результат теста</h1>
       <p id="student"></p>
       <div class="result-summary">
-        <p class="score">${correct} из ${total}</p>
-        <p>${percent}% верных ответов · Отвечено на ${answered} из ${total}</p>
+        <p class="score">${finalScore} из ${total}</p>
+        <p>Верно: ${correct} (${percent}%) · Отвечено: ${answered} из ${total}</p>
+        <p>Предупреждений: ${count} · Штраф в баллах: ${penalty}</p>
       </div>
       <p class="muted">${attempt.receipt ? 'Результат сохранён в журнале преподавателя.' : 'Результат сохранён только в этом браузере.'}</p>
       <div class="row"><button id="download" class="primary">Скачать отчёт</button><button id="restart">Новая попытка</button></div>
@@ -265,7 +403,8 @@ function result() {
   app.querySelector('#download').onclick = () => {
     const date = new Date(attempt.finished).toLocaleString('ru-RU');
     const report = ['Тест по основам ООП в C#', groups[group], 'Учащийся: ' + attempt.student,
-      'Дата завершения: ' + date, 'Баллы: ' + correct + ' из ' + total + ' (' + percent + '%)',
+      'Дата завершения: ' + date, 'Итоговый балл: ' + finalScore + ' из ' + total,
+      'Верных ответов: ' + correct, 'Предупреждений: ' + count + ', штраф: ' + penalty,
       'Отвечено: ' + answered + ' из ' + total, ''].join('\r\n');
     const url = URL.createObjectURL(new Blob(['\uFEFF', report], {type: 'text/plain;charset=utf-8'}));
     const link = document.createElement('a');

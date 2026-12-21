@@ -281,6 +281,20 @@ summary { cursor: pointer; font-weight: 700; }
   border-radius: 14px;
   background: linear-gradient(135deg, #e8efff, #f3f6ff);
 }
+.exam-notice {
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #f3f6fe;
+  font-size: .9rem;
+}
+.exam-notice.has-warnings {
+  background: #fff3de;
+  color: #6f390b;
+  border-color: #eac784;
+}
+.exam-active fieldset { user-select: none; }
+.warning-breakdown { max-width: 28ch; white-space: normal; }
 .score { font-size: clamp(2.6rem, 8vw, 4.35rem); color: var(--accent-hover); font-weight: 800; line-height: 1; letter-spacing: -.06em; }
 
 #login-status:empty { display: none; }
@@ -317,5 +331,9 @@ th:not(:first-child), td:not(:first-child) { white-space: nowrap; }
 
 @media (prefers-reduced-motion: reduce) {
   button, .group, .group span, .option { transition: none; }
+}
+
+@media print {
+  .exam-active #app { display: none; }
 }
 

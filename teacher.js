@@ -33,9 +33,27 @@ function render() {
     const row = tbody.insertRow();
     const total = attempt.total ?? 100;
     const date = attempt.submittedAt?.toDate();
-    const values = [attempt.student, attempt.group, attempt.correct + ' из ' + total,
+    const values = [attempt.student, attempt.group, (attempt.finalScore ?? attempt.correct) + ' из ' + total,
+      attempt.correct, attempt.warnings ?? '—', attempt.penalty ?? '—',
       attempt.answered + ' из ' + total, date ? dates.format(date) : '—'];
     for (const value of values) row.insertCell().textContent = value;
+    if (attempt.warningCounts && attempt.warnings > 0) {
+      const counts = attempt.warningCounts;
+      const details = document.createElement('details');
+      const summary = document.createElement('summary');
+      const breakdown = document.createElement('div');
+      summary.textContent = attempt.warnings;
+      breakdown.textContent = [
+        ['Уход из окна', counts.away],
+        ['Выход из полного экрана', counts.fullscreen],
+        ['Контекстное меню', counts.menu],
+        ['Буфер обмена', counts.clipboard],
+        ['Команды браузера', counts.shortcut],
+      ].filter(([, count]) => count > 0).map(([label, count]) => label + ': ' + count).join(' · ');
+      breakdown.className = 'warning-breakdown';
+      details.append(summary, breakdown);
+      row.cells[4].replaceChildren(details);
+    }
   }
   table.hidden = matching.length === 0;
   journalStatus.textContent = matching.length ? 'Попыток: ' + matching.length : 'Завершённых попыток пока нет.';

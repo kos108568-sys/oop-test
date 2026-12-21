@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>Кабинет преподавателя — ООП в C#</title>
-<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="style.css?v=4">
 <script src="db-config.js"></script>
 <script type="module">
-  import('./teacher.js?v=2').catch(() => {
+  import('./teacher.js?v=4').catch(() => {
     document.querySelector('#login-status').textContent = 'Не удалось загрузить форму входа. Обновите страницу.';
   });
 </script>
@@ -40,7 +40,7 @@
     <p id="journal-status" class="muted" role="status"></p>
     <div class="table-scroll" id="results-table" hidden tabindex="0" role="region" aria-label="Таблица результатов">
       <table>
-        <thead><tr><th scope="col">Студент</th><th scope="col">Группа</th><th scope="col">Балл</th><th scope="col">Отвечено</th><th scope="col">Дата сдачи</th></tr></thead>
+        <thead><tr><th scope="col">Студент</th><th scope="col">Группа</th><th scope="col">Итог</th><th scope="col">Верно</th><th scope="col">Предупреждения</th><th scope="col">Штраф</th><th scope="col">Отвечено</th><th scope="col">Дата сдачи</th></tr></thead>
         <tbody id="results"></tbody>
       </table>
     </div>
