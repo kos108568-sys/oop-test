@@ -1,6 +1,8 @@
 ﻿const groups = {1: 'ПО-32', 2: 'ПО-33', 3: 'ПО-42', 4: 'ПО-43'};
 const group = new URLSearchParams(location.search).get('group');
 const app = document.querySelector('#app');
+const fullscreenLock = document.querySelector('#fullscreen-lock');
+const fullscreenStatus = document.querySelector('#fullscreen-status');
 const key = 'oop-csharp-v1-group-' + group;
 const questionsPerAttempt = 30;
 const databaseEnabled = Boolean(databaseConfig.projectId);
@@ -16,7 +18,6 @@ let attempt;
 let examActive = false;
 let away = false;
 let blurTimer;
-let fullscreenTimer;
 let lastDeparture = -Infinity;
 let lastWarning;
 
@@ -30,8 +31,9 @@ function showWarnings() {
   const status = app.querySelector('#exam-warnings');
   if (!status) return;
   const {count, penalty} = warningScore();
-  status.textContent = 'Предупреждений: ' + count + ' · Штраф в баллах: ' + penalty + '.' +
-    (lastWarning ? ' ' + warningMessages[lastWarning] : '');
+  const summary = 'Предупреждений: ' + count + ' · Штраф в баллах: ' + penalty + '.';
+  document.querySelector('#fullscreen-warnings').textContent = summary;
+  status.textContent = summary + (lastWarning ? ' ' + warningMessages[lastWarning] : '');
   status.classList.toggle('has-warnings', count > 0);
   const fullscreen = app.querySelector('#fullscreen');
   if (fullscreen) fullscreen.hidden = !document.fullscreenEnabled || Boolean(document.fullscreenElement);
@@ -46,11 +48,31 @@ function warn(reason) {
   showWarnings();
 }
 
-function enterFullscreen() {
-  if (document.fullscreenEnabled && !document.fullscreenElement) {
-    document.documentElement.requestFullscreen().catch(() => {});
+async function enterFullscreen() {
+  if (!document.fullscreenEnabled || document.fullscreenElement) return;
+  fullscreenStatus.hidden = true;
+  try {
+    await document.documentElement.requestFullscreen();
+  } catch {
+    fullscreenStatus.textContent = 'Браузер не разрешил переход. Нажмите кнопку ещё раз.';
+    fullscreenStatus.hidden = false;
   }
 }
+
+function updateFullscreenLock() {
+  const locked = examActive && attempt.fullscreenRequired && document.fullscreenEnabled &&
+    !document.fullscreenElement;
+  document.body.classList.toggle('fullscreen-required', Boolean(locked));
+  if (locked && !fullscreenLock.open) {
+    fullscreenStatus.hidden = true;
+    fullscreenLock.showModal();
+  } else if (!locked && fullscreenLock.open) {
+    fullscreenLock.close();
+  }
+}
+
+document.querySelector('#resume-fullscreen').onclick = enterFullscreen;
+fullscreenLock.addEventListener('cancel', event => event.preventDefault());
 
 function markAway() {
   if (!examActive || away) return;
@@ -79,16 +101,16 @@ window.addEventListener('focus', restoreFocus);
 window.addEventListener('pagehide', markAway);
 
 document.addEventListener('fullscreenchange', () => {
-  clearTimeout(fullscreenTimer);
-  showWarnings();
-  if (examActive && !document.fullscreenElement) {
-    fullscreenTimer = setTimeout(() => {
-      if (!away && performance.now() - lastDeparture > 1000) {
-        lastDeparture = performance.now();
-        warn('fullscreen');
-      }
-    }, 500);
+  if (examActive && document.fullscreenElement) {
+    attempt.fullscreenRequired = true;
+    lastDeparture = -Infinity;
+    save();
+  } else if (examActive && attempt.fullscreenRequired && !away) {
+    lastDeparture = performance.now();
+    warn('fullscreen');
   }
+  showWarnings();
+  updateFullscreenLock();
 });
 
 const guardedEvents = {contextmenu: 'menu', copy: 'clipboard', cut: 'clipboard', paste: 'clipboard', dragstart: 'clipboard'};
@@ -172,7 +194,7 @@ function start() {
       <div class="topic">${groups[group]}</div>
       <h1>Тест по ООП</h1>
       <p>В тесте ${questionsPerAttempt} случайных вопросов. В каждом вопросе выберите один ответ. По окончании можно скачать отчёт.</p>
-      <p class="exam-notice">Оставайтесь на вкладке теста и в полноэкранном режиме, если он доступен. За уход со страницы, смену окна, выход из полного экрана и заблокированные действия выдаётся предупреждение. Первое без штрафа, каждое следующее снимает 1 балл.</p>
+      <p class="exam-notice">Оставайтесь на вкладке теста. Если выйти из полного экрана, вопросы откроются снова после возврата. За уход со страницы, смену окна, выход из полного экрана и заблокированные действия выдаётся предупреждение. Первое без штрафа, каждое следующее снимает 1 балл.</p>
       <p class="muted">${databaseEnabled
         ? 'Черновик сохраняется в браузере. После завершения имя, группа, ответы и балл попадут в журнал преподавателя.'
         : 'Облачный журнал пока не подключён. Результат можно скачать после теста.'}</p>
@@ -286,6 +308,7 @@ function quiz() {
   app.querySelector('#back').onclick = () => go(position - 1);
   app.querySelector('#next').onclick = () => position === total - 1 ? finish() : go(position + 1);
   app.querySelector('#finish').onclick = finish;
+  updateFullscreenLock();
 }
 
 function go(position) {
@@ -309,6 +332,7 @@ function finish() {
       </div>
     </section>`);
   showWarnings();
+  updateFullscreenLock();
   app.querySelector('#return').onclick = quiz;
   app.querySelector('#confirm').onclick = submit;
   window.scrollTo(0, 0);
@@ -318,7 +342,7 @@ async function submit() {
   examActive = false;
   document.body.classList.remove('exam-active');
   clearTimeout(blurTimer);
-  clearTimeout(fullscreenTimer);
+  updateFullscreenLock();
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   if (databaseEnabled) {
     const button = app.querySelector('#confirm');

@@ -294,6 +294,18 @@ summary { cursor: pointer; font-weight: 700; }
   border-color: #eac784;
 }
 .exam-active fieldset { user-select: none; }
+.fullscreen-required #app { visibility: hidden; }
+#fullscreen-lock {
+  width: min(100% - 32px, 460px);
+  padding: clamp(20px, 5vw, 32px);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  color: var(--ink);
+  background: var(--paper);
+  box-shadow: var(--shadow);
+}
+#fullscreen-lock::backdrop { background: #17233cd9; }
+.fullscreen-required { overflow: hidden; }
 .warning-breakdown { max-width: 28ch; white-space: normal; }
 .score { font-size: clamp(2.6rem, 8vw, 4.35rem); color: var(--accent-hover); font-weight: 800; line-height: 1; letter-spacing: -.06em; }
 
