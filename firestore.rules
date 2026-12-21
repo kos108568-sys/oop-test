@@ -3,6 +3,8 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     match /oop_attempts/{attemptId} {
+      allow read: if request.auth != null
+        && get(/databases/$(database)/documents/oop_teachers/$(request.auth.uid)).data.enabled == true;
       allow create: if attemptId.matches('[0-9a-f-]{36}')
         && validAttempt(request.resource.data);
       allow update: if request.resource.data == resource.data;

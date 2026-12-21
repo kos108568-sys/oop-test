@@ -1,5 +1,6 @@
 ﻿* { box-sizing: border-box; }
 :root { color-scheme: light; --ink: #18223c; --muted: #52617a; --accent: #4736bb; --border: #dce1ed; --paper: #fff; font: 16px/1.55 system-ui, sans-serif; }
+[hidden] { display: none !important; }
 body { margin: 0; color: var(--ink); background: #f4f6fb; }
 .wrap { width: min(100% - 32px, 960px); margin-inline: auto; }
 .site-header { background: white; border-bottom: 1px solid var(--border); }
@@ -24,7 +25,12 @@ h1 { font-size: clamp(2rem, 5vw, 3.65rem); letter-spacing: -.045em; max-width: 1
 .stack { display: grid; gap: 18px; }
 .row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
 label { display: block; font-weight: 650; }
-input[type=text] { font: inherit; display: block; width: 100%; margin-top: 6px; padding: 11px 14px; border: 1px solid #8793ac; border-radius: 10px; }
+input[type=text], input[type=email], input[type=password], select { font: inherit; display: block; width: 100%; margin-top: 6px; padding: 11px 14px; border: 1px solid #8793ac; border-radius: 10px; }
+.table-scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; text-align: left; }
+th, td { padding: 10px 12px; border-bottom: 1px solid var(--border); }
+th { background: #f4f6fb; }
+th:not(:first-child), td:not(:first-child) { white-space: nowrap; }
 button, .button { font: inherit; font-weight: 650; border-radius: 10px; border: 1px solid var(--border); padding: 9px 15px; color: var(--ink); background: white; cursor: pointer; text-decoration: none; text-align: center; }
 button:hover:not(:disabled), .button:hover { border-color: var(--accent); }
 .primary { background: var(--accent); color: white; border-color: var(--accent); }

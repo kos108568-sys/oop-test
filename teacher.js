@@ -1,0 +1,125 @@
+﻿import {initializeApp} from 'https://www.gstatic.com/firebasejs/12.6.0/firebase-app.js';
+import {
+  browserSessionPersistence, initializeAuth, onAuthStateChanged,
+  sendPasswordResetEmail, signInWithEmailAndPassword, signOut,
+} from 'https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js';
+import {
+  collection, getDocs, getFirestore, orderBy, query,
+} from 'https://www.gstatic.com/firebasejs/12.6.0/firebase-firestore-lite.js';
+
+const app = initializeApp(databaseConfig);
+const auth = initializeAuth(app, {persistence: browserSessionPersistence});
+auth.languageCode = 'ru';
+const database = getFirestore(app);
+const login = document.querySelector('#login');
+const journal = document.querySelector('#journal');
+const form = document.querySelector('#login-form');
+const email = document.querySelector('#email');
+const password = document.querySelector('#password');
+const loginButton = document.querySelector('#login-button');
+const reset = document.querySelector('#reset');
+const logout = document.querySelector('#logout');
+const loginStatus = document.querySelector('#login-status');
+const journalStatus = document.querySelector('#journal-status');
+const filter = document.querySelector('#group-filter');
+const refresh = document.querySelector('#refresh');
+const table = document.querySelector('#results-table');
+const tbody = document.querySelector('#results');
+const dates = new Intl.DateTimeFormat('ru-RU', {dateStyle: 'short', timeStyle: 'short'});
+let attempts = [];
+let requestVersion = 0;
+
+function render() {
+  const matching = attempts.filter(attempt => !filter.value || attempt.group === filter.value);
+  tbody.replaceChildren();
+  for (const attempt of matching) {
+    const row = tbody.insertRow();
+    const total = attempt.total ?? 100;
+    const date = attempt.submittedAt?.toDate();
+    const values = [attempt.student, attempt.group, attempt.correct + ' из ' + total,
+      attempt.answered + ' из ' + total, date ? dates.format(date) : '—'];
+    for (const value of values) row.insertCell().textContent = value;
+  }
+  table.hidden = matching.length === 0;
+  journalStatus.textContent = matching.length ? 'Попыток: ' + matching.length : 'Завершённых попыток пока нет.';
+}
+
+async function loadJournal(user) {
+  const version = ++requestVersion;
+  refresh.disabled = true;
+  filter.disabled = true;
+  journalStatus.textContent = 'Загружаем результаты…';
+  try {
+    const snapshot = await getDocs(query(collection(database, 'oop_attempts'), orderBy('submittedAt', 'desc')));
+    if (version !== requestVersion || auth.currentUser !== user) return;
+    attempts = snapshot.docs.map(document => document.data());
+    login.hidden = true;
+    journal.hidden = false;
+    filter.disabled = false;
+    render();
+  } catch (error) {
+    if (version !== requestVersion || auth.currentUser !== user) return;
+    attempts = [];
+    tbody.replaceChildren();
+    table.hidden = true;
+    if (error.code === 'permission-denied') {
+      await signOut(auth);
+      loginStatus.textContent = 'У этого аккаунта нет доступа к журналу.';
+    } else {
+      login.hidden = true;
+      journal.hidden = false;
+      journalStatus.textContent = 'Не удалось загрузить результаты. Нажмите «Обновить».';
+    }
+  } finally {
+    if (version === requestVersion) refresh.disabled = false;
+  }
+}
+
+onAuthStateChanged(auth, user => {
+  requestVersion++;
+  attempts = [];
+  tbody.replaceChildren();
+  table.hidden = true;
+  login.hidden = false;
+  journal.hidden = true;
+  logout.hidden = !user;
+  loginButton.disabled = Boolean(user);
+  reset.disabled = Boolean(user);
+  loginStatus.textContent = user ? 'Проверяем доступ к журналу…' : '';
+  if (user) loadJournal(user);
+});
+
+form.addEventListener('submit', async event => {
+  event.preventDefault();
+  loginButton.disabled = true;
+  loginStatus.textContent = '';
+  try {
+    await signInWithEmailAndPassword(auth, email.value.trim(), password.value);
+  } catch (error) {
+    loginStatus.textContent = error.code === 'auth/network-request-failed'
+      ? 'Не удалось подключиться. Попробуйте ещё раз.' : 'Не удалось войти. Проверьте почту и пароль.';
+  } finally {
+    password.value = '';
+    loginButton.disabled = Boolean(auth.currentUser);
+  }
+});
+
+reset.addEventListener('click', async () => {
+  if (!email.reportValidity()) return;
+  reset.disabled = true;
+  try {
+    await sendPasswordResetEmail(auth, email.value.trim());
+    loginStatus.textContent = 'Если аккаунт существует, письмо со ссылкой придёт на указанную почту.';
+  } catch (error) {
+    loginStatus.textContent = error.code === 'auth/user-not-found'
+      ? 'Если аккаунт существует, письмо со ссылкой придёт на указанную почту.'
+      : 'Не удалось отправить письмо. Попробуйте позже.';
+  } finally {
+    reset.disabled = false;
+  }
+});
+
+logout.addEventListener('click', () => signOut(auth));
+filter.addEventListener('change', render);
+refresh.addEventListener('click', () => { if (auth.currentUser) loadJournal(auth.currentUser); });
+
