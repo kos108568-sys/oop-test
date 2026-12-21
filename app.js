@@ -44,14 +44,14 @@ function startTimer() {
 function warningScore() {
   const counts = attempt.warnings ?? {};
   const count = Object.values(counts).reduce((sum, value) => sum + value, 0);
-  return {counts, count, penalty: 3 * Math.max(0, count - 1)};
+  return {counts, count, penalty: 5 * Math.max(0, count - 1)};
 }
 
 function showWarnings() {
   const status = app.querySelector('#exam-warnings');
   if (!status) return;
   const {count, penalty} = warningScore();
-  const summary = 'Предупреждений: ' + count + ' · Штраф: ' + (penalty / questionsPerAttempt * 100) + ' баллов из 100.';
+  const summary = 'Предупреждений: ' + count + ' · Штраф: ' + penalty + ' баллов из 100.';
   document.querySelector('#fullscreen-warnings').textContent = summary;
   status.textContent = summary + (lastWarning ? ' ' + lastWarning : '');
   status.classList.toggle('has-warnings', count > 0);
@@ -224,7 +224,7 @@ function start() {
       <div class="topic">${groups[group]}</div>
       <h1>Тест по ООП</h1>
       <p>В тесте ${questionsPerAttempt} случайных вопросов. На выполнение отводится 30 минут; по истечении времени результат отправится автоматически. В каждом вопросе выберите один ответ. По окончании можно скачать отчёт.</p>
-      <p class="exam-notice">Оставайтесь на вкладке теста. Если выйти из полного экрана, вопросы откроются снова после возврата. За уход со страницы, смену окна, выход из полного экрана и заблокированные действия выдаётся предупреждение. Первое без штрафа, каждое следующее снимает 10 баллов из 100.</p>
+      <p class="exam-notice">Оставайтесь на вкладке теста. Если выйти из полного экрана, вопросы откроются снова после возврата. За уход со страницы, смену окна, выход из полного экрана и заблокированные действия выдаётся предупреждение. Первое без штрафа, каждое следующее снимает 5 баллов из 100.</p>
       <p class="muted">${databaseEnabled
         ? 'Черновик сохраняется в браузере. После завершения имя, группа, ответы и балл попадут в журнал преподавателя.'
         : 'Облачный журнал пока не подключён. Результат можно скачать после теста.'}</p>
@@ -374,7 +374,7 @@ function finish() {
 async function submit() {
   examActive = false;
   clearInterval(timerId);
-  attempt.scoringVersion = 2;
+  attempt.scoringVersion = 3;
   document.body.classList.remove('exam-active');
   clearTimeout(blurTimer);
   updateFullscreenLock();
@@ -396,7 +396,6 @@ async function submit() {
       const correct = answers.filter((answer, index) => answer === questions[index].answer).length;
       const answered = answers.filter(answer => answer >= 0).length;
       const {counts, count, penalty} = warningScore();
-      const finalScore = Math.max(0, correct - penalty);
       const documentUrl = 'https://firestore.googleapis.com/v1/projects/' +
         databaseConfig.projectId + '/databases/(default)/documents/oop_attempts/' + attempt.submissionId;
       const response = await fetch(documentUrl, {
@@ -414,7 +413,7 @@ async function submit() {
             Object.keys(warningMessages).map(reason => [reason, {integerValue: String(counts[reason] ?? 0)}])
           )}},
           penalty: {integerValue: String(penalty)},
-          finalScore: {integerValue: String(finalScore)},
+          scoringVersion: {integerValue: '3'},
           submittedAt: {timestampValue: attempt.submissionTime},
         }}),
         signal: AbortSignal.timeout(15000),
@@ -422,7 +421,7 @@ async function submit() {
       if (!response.ok) throw new Error('Submission failed');
       const document = await response.json();
       if (!Number.isFinite(Date.parse(document.createTime))) throw new Error('Invalid receipt');
-      attempt.receipt = {correct, answered, finalScore};
+      attempt.receipt = {correct, answered};
       attempt.finished = document.createTime;
     } catch {
       status.textContent = 'Подтверждение от базы не получено. Повторите отправку.';
@@ -442,9 +441,12 @@ function result() {
   const correct = attempt.receipt?.correct ?? questions.filter((q, index) => attempt.answers[index] === q.answer).length;
   const answered = attempt.receipt?.answered ?? Object.keys(attempt.answers).length;
   const {count, penalty: currentPenalty} = warningScore();
-  const penalty = attempt.scoringVersion === 2 ? currentPenalty : Math.max(0, count - 1);
+  const penalty = attempt.scoringVersion === 3 ? currentPenalty : (attempt.scoringVersion === 2 ? 3 : 1) * Math.max(0, count - 1);
   const finalScore = attempt.receipt?.finalScore ?? Math.max(0, correct - penalty);
-  const score100 = Math.round(finalScore / total * 100);
+  const score100 = attempt.scoringVersion === 3
+    ? Math.max(0, Math.round(correct / total * 100) - penalty)
+    : Math.round(finalScore / total * 100);
+  const penalty100 = attempt.scoringVersion === 3 ? penalty : Math.round(penalty / total * 100);
   const percent = Math.round(correct / total * 100);
   setScreen(`
     <section class="panel narrow stack">
@@ -455,7 +457,7 @@ function result() {
       <div class="result-summary">
         <p class="score">${score100} из 100</p>
         <p>Верно: ${correct} (${percent}%) · Отвечено: ${answered} из ${total}</p>
-        <p>Предупреждений: ${count} · Штраф: ${Math.round(penalty / total * 100)} баллов из 100</p>
+        <p>Предупреждений: ${count} · Штраф: ${penalty100} баллов из 100</p>
       </div>
       <p class="muted">${attempt.receipt ? 'Результат сохранён в журнале преподавателя.' : 'Результат сохранён только в этом браузере.'}</p>
       <div class="row"><button id="download" class="primary">Скачать отчёт</button><button id="restart">Новая попытка</button></div>
@@ -465,7 +467,7 @@ function result() {
     const date = new Date(attempt.finished).toLocaleString('ru-RU');
     const report = ['Тест по основам ООП в C#', groups[group], 'Учащийся: ' + attempt.student,
       'Дата завершения: ' + date, 'Итоговый балл: ' + score100 + ' из 100',
-      'Верных ответов: ' + correct, 'Предупреждений: ' + count + ', штраф: ' + Math.round(penalty / total * 100) + ' баллов из 100',
+      'Верных ответов: ' + correct, 'Предупреждений: ' + count + ', штраф: ' + penalty100 + ' баллов из 100',
       'Отвечено: ' + answered + ' из ' + total, ''].join('\r\n');
     const url = URL.createObjectURL(new Blob(['\uFEFF', report], {type: 'text/plain;charset=utf-8'}));
     const link = document.createElement('a');

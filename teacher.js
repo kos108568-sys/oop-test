@@ -33,8 +33,13 @@ function render() {
     const row = tbody.insertRow();
     const total = attempt.total ?? 100;
     const date = attempt.submittedAt?.toDate();
-    const values = [attempt.student, attempt.group, Math.round((attempt.finalScore ?? attempt.correct) / total * 100) + ' из 100',
-      attempt.correct, attempt.warnings ?? '—', attempt.penalty ?? '—',
+    const score = attempt.scoringVersion === 3
+      ? Math.max(0, Math.round(attempt.correct / total * 100) - attempt.penalty)
+      : Math.round((attempt.finalScore ?? attempt.correct) / total * 100);
+    const penalty = attempt.penalty == null ? '—' : attempt.scoringVersion === 3
+      ? attempt.penalty : Math.round(attempt.penalty / total * 100);
+    const values = [attempt.student, attempt.group, score + ' из 100',
+      attempt.correct, attempt.warnings ?? '—', penalty,
       attempt.answered + ' из ' + total, date ? dates.format(date) : '—'];
     for (const value of values) row.insertCell().textContent = value;
     if (attempt.warningCounts && attempt.warnings > 0) {
