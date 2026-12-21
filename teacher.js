@@ -38,10 +38,22 @@ function render() {
       : Math.round((attempt.finalScore ?? attempt.correct) / total * 100);
     const penalty = attempt.penalty == null ? '—' : attempt.scoringVersion === 3
       ? attempt.penalty : Math.round(attempt.penalty / total * 100);
-    const values = [attempt.student, attempt.group, score + ' из 100',
+    const values = [attempt.student, attempt.group, (attempt.adjustedScore ?? score) + ' из 100',
       attempt.correct, attempt.warnings ?? '—', penalty,
       attempt.answered + ' из ' + total, date ? dates.format(date) : '—'];
     for (const value of values) row.insertCell().textContent = value;
+    const scoreCell = row.cells[2];
+    if (attempt.adjustedScore != null) {
+      const info = document.createElement('small');
+      info.textContent = ' · исходный: ' + score + ' · причина: ' + attempt.adjustmentReason;
+      scoreCell.append(info);
+    }
+    const edit = document.createElement('button');
+    edit.type = 'button';
+    edit.textContent = 'Изменить';
+    edit.setAttribute('aria-label', 'Изменить результат: ' + attempt.student);
+    edit.addEventListener('click', () => editScore(attempt, score, edit));
+    row.insertCell().append(edit);
     if (attempt.warningCounts && attempt.warnings > 0) {
       const counts = attempt.warningCounts;
       const details = document.createElement('details');
@@ -64,6 +76,47 @@ function render() {
   journalStatus.textContent = matching.length ? 'Попыток: ' + matching.length : 'Завершённых попыток пока нет.';
 }
 
+async function editScore(attempt, originalScore, button) {
+  const value = prompt('Новый итоговый балл от 0 до 100:', String(attempt.adjustedScore ?? originalScore));
+  if (value === null) return;
+  if (!/^\d{1,3}$/.test(value.trim()) || Number(value) > 100) {
+    journalStatus.textContent = 'Введите целый балл от 0 до 100.';
+    return;
+  }
+  const reason = prompt('Укажите причину изменения результата (до 500 символов):');
+  if (reason === null) return;
+  if (!reason.trim() || reason.trim().length > 500) {
+    journalStatus.textContent = 'Укажите причину длиной от 1 до 500 символов.';
+    return;
+  }
+  const user = auth.currentUser;
+  if (!user) return;
+  button.disabled = true;
+  journalStatus.textContent = 'Сохраняем изменение…';
+  try {
+    const token = await user.getIdToken();
+    const url = 'https://firestore.googleapis.com/v1/projects/' + encodeURIComponent(databaseConfig.projectId) +
+      '/databases/(default)/documents/oop_attempts/' + encodeURIComponent(attempt.id) +
+      '?updateMask.fieldPaths=adjustedScore&updateMask.fieldPaths=adjustmentReason&updateMask.fieldPaths=adjustedBy&updateMask.fieldPaths=adjustedAt&currentDocument.exists=true';
+    const response = await fetch(url, {
+      method: 'PATCH',
+      headers: {'Content-Type': 'application/json', Authorization: 'Bearer ' + token},
+      body: JSON.stringify({fields: {
+        adjustedScore: {integerValue: String(Number(value))},
+        adjustmentReason: {stringValue: reason.trim()},
+        adjustedBy: {stringValue: user.uid},
+        adjustedAt: {timestampValue: new Date().toISOString()},
+      }}),
+    });
+    if (!response.ok) throw new Error('Update failed');
+    if (auth.currentUser === user) await loadJournal(user);
+  } catch {
+    if (auth.currentUser === user) journalStatus.textContent = 'Не удалось сохранить изменение. Проверьте соединение и попробуйте снова.';
+  } finally {
+    button.disabled = false;
+  }
+}
+
 async function loadJournal(user) {
   const version = ++requestVersion;
   refresh.disabled = true;
@@ -72,7 +125,7 @@ async function loadJournal(user) {
   try {
     const snapshot = await getDocs(query(collection(database, 'oop_attempts'), orderBy('submittedAt', 'desc')));
     if (version !== requestVersion || auth.currentUser !== user) return;
-    attempts = snapshot.docs.map(document => document.data());
+    attempts = snapshot.docs.map(document => ({...document.data(), id: document.id}));
     login.hidden = true;
     journal.hidden = false;
     filter.disabled = false;

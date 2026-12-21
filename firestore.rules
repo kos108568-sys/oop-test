@@ -7,7 +7,19 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/oop_teachers/$(request.auth.uid)).data.enabled == true;
       allow create: if attemptId.matches('[0-9a-f-]{36}')
         && validAttempt(request.resource.data);
-      allow update: if request.resource.data == resource.data;
+      allow update: if request.resource.data == resource.data || (
+        request.auth != null
+        && get(/databases/$(database)/documents/oop_teachers/$(request.auth.uid)).data.enabled == true
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(
+          ['adjustedScore', 'adjustmentReason', 'adjustedBy', 'adjustedAt'])
+        && request.resource.data.adjustedScore is int
+        && request.resource.data.adjustedScore >= 0 && request.resource.data.adjustedScore <= 100
+        && request.resource.data.adjustmentReason is string
+        && request.resource.data.adjustmentReason.size() > 0
+        && request.resource.data.adjustmentReason.size() <= 500
+        && request.resource.data.adjustedBy == request.auth.uid
+        && request.resource.data.adjustedAt is timestamp
+      );
     }
 
     function validAttempt(attempt) {
