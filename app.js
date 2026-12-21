@@ -103,6 +103,7 @@ function quiz() {
         <p class="topic" id="topic"></p>
         <fieldset>
           <legend></legend>
+          <pre id="code" hidden><code></code></pre>
           <div id="options"></div>
         </fieldset>
         <div class="row">
@@ -126,6 +127,11 @@ function quiz() {
   legend.textContent = question.question;
   legend.tabIndex = -1;
   legend.focus({preventScroll: true});
+  if (question.code) {
+    const snippet = app.querySelector('#code');
+    snippet.hidden = false;
+    snippet.querySelector('code').textContent = question.code;
+  }
   const options = app.querySelector('#options');
   for (const [slot, value] of attempt.options[index].entries()) {
     const label = document.createElement('label');

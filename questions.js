@@ -242,14 +242,15 @@ const questions = [
   {
     "id": 21,
     "topic": "Принцип 1 — Инкапсуляция и модификаторы доступа",
-    "question": "Как в примере класса Person обеспечивается валидация возраста при присвоении значения свойству Age ? public virtual int Age { get => age; set { if (value > 0 && value < 110) age = value; } }",
+    "question": "Как в примере класса Person обеспечивается валидация возраста при присвоении значения свойству Age ?",
     "options": [
       "Внутри блока set проверяется условие диапазона, и при неверном значении поле age не изменяется",
       "При неверном значении программа завершает работу",
       "Поле age автоматически умножается на 10",
       "Проверка выполняется только при чтении свойства в блоке get"
     ],
-    "answer": 0
+    "answer": 0,
+    "code": "public virtual int Age\n{\n    get => age;\n    set { if (value > 0 && value < 110) age = value; }\n}"
   },
   {
     "id": 22,
@@ -338,14 +339,15 @@ const questions = [
   {
     "id": 29,
     "topic": "Принцип 2 — Наследование",
-    "question": "Что выведет на консоль следующий код? public class Animal { public void Speak() => Console.WriteLine(\"Animal sound\"); } public class Dog : Animal { } Dog dog = new Dog(); dog.Speak();",
+    "question": "Что выведет на консоль следующий код?",
     "options": [
       "Animal sound",
       "Ошибка компиляции, так как в классе Dog метод Speak не объявлен",
       "Пустую строку",
       "Dog"
     ],
-    "answer": 0
+    "answer": 0,
+    "code": "public class Animal { public void Speak() => Console.WriteLine(\"Animal sound\"); }\npublic class Dog : Animal { }\nDog dog = new Dog();\ndog.Speak();"
   },
   {
     "id": 30,
@@ -446,14 +448,15 @@ const questions = [
   {
     "id": 38,
     "topic": "Принцип 3 — Полиморфизм и виртуальные методы",
-    "question": "Что выведет на консоль следующий фрагмент кода? class Person { public virtual void Print() => Console.WriteLine(\"Person\"); } class Employee : Person { public override void Print() => Console.WriteLine(\"Employee\"); } Person tom = new Employee(); tom.Print();",
+    "question": "Что выведет на консоль следующий фрагмент кода?",
     "options": [
       "Employee",
       "Person",
       "Ошибка компиляции",
       "Person Employee"
     ],
-    "answer": 0
+    "answer": 0,
+    "code": "class Person { public virtual void Print() => Console.WriteLine(\"Person\"); }\nclass Employee : Person { public override void Print() =>\nConsole.WriteLine(\"Employee\"); }\nPerson tom = new Employee();\ntom.Print();"
   },
   {
     "id": 39,
@@ -734,14 +737,15 @@ const questions = [
   {
     "id": 62,
     "topic": "Интерфейсы и их реализация",
-    "question": "Что выведет на консоль следующий код, где HeroAction наследуется от BaseAction и применяет интерфейс IAction ? interface IAction { void Move(); } class BaseAction { public void Move() => Console.WriteLine(\"Move in BaseAction\"); } class HeroAction : BaseAction, IAction { } IAction action = new HeroAction(); action.Move();",
+    "question": "Что выведет на консоль следующий код, где HeroAction наследуется от BaseAction и применяет интерфейс IAction ?",
     "options": [
       "Move in BaseAction (учитывается метод, унаследованный от базового класса)",
       "Ошибка компиляции, так как в HeroAction нет метода Move()",
       "Ничего не выведет",
       "Move in IAction"
     ],
-    "answer": 0
+    "answer": 0,
+    "code": "interface IAction { void Move(); }\nclass BaseAction { public void Move() => Console.WriteLine(\"Move in BaseAction\"); }\nclass HeroAction : BaseAction, IAction { }\n\n\nIAction action = new HeroAction();\naction.Move();"
   },
   {
     "id": 63,
@@ -890,14 +894,15 @@ const questions = [
   {
     "id": 75,
     "topic": "Делегаты, события и лямбда-выражения",
-    "question": "Что выведет на консоль следующий код? int[] integers = { 1, 2, 3, 4, 5, 6, 7, 8, 9 }; int result = Sum(integers, x => x > 5); Console.WriteLine(result); int Sum(int[] numbers, IsEqual func) { int res = 0; foreach (int i in numbers) if (func(i)) res += i; return res; } delegate bool IsEqual(int x);",
+    "question": "Что выведет на консоль следующий код?",
     "options": [
       "30 (сумма чисел 6 + 7 + 8 + 9)",
       "45 (сумма всех чисел)",
       "20 (сумма четных чисел)",
       "15"
     ],
-    "answer": 0
+    "answer": 0,
+    "code": "int[] integers = { 1, 2, 3, 4, 5, 6, 7, 8, 9 };\nint result = Sum(integers, x => x > 5);\nConsole.WriteLine(result);\n\n\nint Sum(int[] numbers, IsEqual func)\n{\n    int res = 0;\n    foreach (int i in numbers) if (func(i)) res += i;\n    return res;\n}\ndelegate bool IsEqual(int x);"
   },
   {
     "id": 76,
@@ -926,14 +931,15 @@ const questions = [
   {
     "id": 78,
     "topic": "Делегаты, события и лямбда-выражения",
-    "question": "Что произойдет в классе Account при вызове acc.Put(20); , если на событие Notify подписан метод вывода сообщения на консоль? public void Put(int sum) { Sum += sum; Notify?.Invoke($\"На счет поступило: {sum}\"); }",
+    "question": "Что произойдет в классе Account при вызове acc.Put(20); , если на событие Notify подписан метод вывода сообщения на консоль?",
     "options": [
       "Баланс увеличится на 20, и сработает событие Notify , передав подписчику строку \"На счет поступило: 20\"",
       "Событие не вызовется, так как метод Put не является виртуальным",
       "Баланс уменьшится на 20",
       "Произойдет ошибка компиляции из-за интерполяции строк"
     ],
-    "answer": 0
+    "answer": 0,
+    "code": "public void Put(int sum)\n{\n    Sum += sum;\n    Notify?.Invoke($\"На счет поступило: {sum}\");\n}"
   },
   {
     "id": 79,
@@ -1142,14 +1148,15 @@ const questions = [
   {
     "id": 96,
     "topic": "Основы LINQ и агрегатные операции",
-    "question": "Что произойдет в следующем коде после изменения элемента people[2] = \"Mike\"; ? string[] people = { \"Tom\", \"Sam\", \"Bob\" }; var selectedPeople = people.Where(s => s.Length == 3).OrderBy(s => s).ToList(); people[2] = \"Mike\"; foreach (string s in selectedPeople) Console.WriteLine(s);",
+    "question": "Что произойдет в следующем коде после изменения элемента people[2] = \"Mike\"; ?",
     "options": [
       "Будут выведены Bob , Sam , Tom — изменение массива не затронет список, так как ToList() выполнил запрос немедленно и кэшировал результат",
       "Будут выведены Mike , Sam , Tom",
       "Будут выведены только Sam и Tom",
       "Возникнет исключение изменения коллекции во время перечисления"
     ],
-    "answer": 0
+    "answer": 0,
+    "code": "string[] people = { \"Tom\", \"Sam\", \"Bob\" };\nvar selectedPeople = people.Where(s => s.Length == 3).OrderBy(s => s).ToList();\npeople[2] = \"Mike\";\nforeach (string s in selectedPeople) Console.WriteLine(s);"
   },
   {
     "id": 97,
@@ -1178,14 +1185,15 @@ const questions = [
   {
     "id": 99,
     "topic": "Основы LINQ и агрегатные операции",
-    "question": "Что выведет на консоль следующий код? string[] people = { \"Tom\", \"Alice\", \"Bob\", \"Sam\", \"Tim\", \"Tomas\", \"Bill\" }; int number = (from p in people where p.ToUpper().StartsWith(\"T\") select p).Count(); Console.WriteLine(number);",
+    "question": "Что выведет на консоль следующий код?",
     "options": [
       "3 (элементы \"Tom\" , \"Tim\" , \"Tomas\" )",
       "2",
       "7",
       "0"
     ],
-    "answer": 0
+    "answer": 0,
+    "code": "string[] people = { \"Tom\", \"Alice\", \"Bob\", \"Sam\", \"Tim\", \"Tomas\", \"Bill\" };\nint number = (from p in people where p.ToUpper().StartsWith(\"T\") select p).Count();\nConsole.WriteLine(number);"
   },
   {
     "id": 100,
