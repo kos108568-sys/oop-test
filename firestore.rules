@@ -9,7 +9,7 @@ service cloud.firestore {
     }
 
     function validAttempt(attempt) {
-      return attempt.keys().hasOnly(['group', 'student', 'answers', 'correct', 'answered', 'submittedAt'])
+      return attempt.keys().hasOnly(['group', 'student', 'answers', 'correct', 'answered', 'total', 'submittedAt'])
         && attempt.group in ['ПО-32', 'ПО-33', 'ПО-42', 'ПО-43']
         && attempt.student is string
         && attempt.student.size() > 0 && attempt.student.size() <= 100
@@ -17,12 +17,14 @@ service cloud.firestore {
         && attempt.submittedAt >= request.time - duration.value(1, 'd')
         && attempt.submittedAt <= request.time + duration.value(1, 'd')
         && attempt.answers is list && attempt.answers.size() == 100
-        && attempt.answers.hasOnly([-1, 0, 1, 2, 3])
+        && attempt.answers.hasOnly([-2, -1, 0, 1, 2, 3])
+        && attempt.total is int && attempt.total == 30
+        && attempt.total == attempt.answers.removeAll([-2]).size()
         && attempt.answered is int
-        && attempt.answered == attempt.answers.removeAll([-1]).size()
+        && attempt.answered == attempt.answers.removeAll([-2, -1]).size()
         // The source answer key specifies option 0 for each question.
         && attempt.correct is int
-        && attempt.correct == attempt.answers.removeAll([-1, 1, 2, 3]).size();
+        && attempt.correct == attempt.answers.removeAll([-2, -1, 1, 2, 3]).size();
     }
   }
 }

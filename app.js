@@ -2,7 +2,7 @@
 const group = new URLSearchParams(location.search).get('group');
 const app = document.querySelector('#app');
 const key = 'oop-csharp-v1-group-' + group;
-const total = questions.length;
+const questionsPerAttempt = 30;
 const databaseEnabled = Boolean(databaseConfig.projectId);
 let saved = true;
 let attempt;
@@ -44,7 +44,7 @@ function home() {
   setScreen(`
     <section class="hero">
       <h1>Основы ООП в C#</h1>
-      <p>100 вопросов по классам, принципам ООП, интерфейсам, делегатам и LINQ.</p>
+      <p>30 случайных вопросов из банка из 100 по классам, принципам ООП, интерфейсам, делегатам и LINQ.</p>
     </section>
     <h2 class="section-title">Выберите свою группу</h2>
     <nav class="groups" aria-label="Группы">
@@ -59,7 +59,7 @@ function start() {
       <a href="./index.html">← Все группы</a>
       <div class="topic">${groups[group]}</div>
       <h1>Тест по ООП</h1>
-      <p>В тесте ${total} вопросов. В каждом вопросе выберите один ответ. По окончании можно скачать отчёт.</p>
+      <p>В тесте ${questionsPerAttempt} случайных вопросов. В каждом вопросе выберите один ответ. По окончании можно скачать отчёт.</p>
       <p class="muted">${databaseEnabled
         ? 'Черновик сохраняется в браузере. После завершения имя, группа, ответы и балл попадут в журнал преподавателя.'
         : 'Облачный журнал пока не подключён. Результат можно скачать после теста.'}</p>
@@ -81,7 +81,7 @@ function start() {
       student,
       current: 0,
       answers: {},
-      order: shuffle(questions.map((_, index) => index)),
+      order: shuffle(questions.map((_, index) => index)).slice(0, questionsPerAttempt),
       options: questions.map(() => shuffle([0, 1, 2, 3])),
       finished: null,
     };
@@ -91,6 +91,7 @@ function start() {
 }
 
 function quiz() {
+  const total = attempt.order.length;
   const position = attempt.current;
   const index = attempt.order[position];
   const question = questions[index];
@@ -172,7 +173,7 @@ function go(position) {
 }
 
 function finish() {
-  const remaining = total - Object.keys(attempt.answers).length;
+  const remaining = attempt.order.length - Object.keys(attempt.answers).length;
   setScreen(`
     <section class="panel narrow stack">
       <h1>Завершить тест?</h1>
@@ -200,9 +201,11 @@ async function submit() {
       attempt.submissionId ??= crypto.randomUUID();
       attempt.submissionTime ??= new Date().toISOString();
       save();
-      const answers = questions.map((_, index) => attempt.answers[index] ?? -1);
+      const selectedQuestions = new Set(attempt.order);
+      // -2 marks a question outside this attempt, -1 marks a skipped question.
+      const answers = questions.map((_, index) => selectedQuestions.has(index) ? (attempt.answers[index] ?? -1) : -2);
       const correct = answers.filter((answer, index) => answer === questions[index].answer).length;
-      const answered = answers.filter(answer => answer !== -1).length;
+      const answered = answers.filter(answer => answer >= 0).length;
       const documentUrl = 'https://firestore.googleapis.com/v1/projects/' +
         databaseConfig.projectId + '/databases/(default)/documents/oop_attempts/' + attempt.submissionId;
       const response = await fetch(documentUrl, {
@@ -214,6 +217,7 @@ async function submit() {
           answers: {arrayValue: {values: answers.map(answer => ({integerValue: String(answer)}))}},
           correct: {integerValue: String(correct)},
           answered: {integerValue: String(answered)},
+          total: {integerValue: String(attempt.order.length)},
           submittedAt: {timestampValue: attempt.submissionTime},
         }}),
         signal: AbortSignal.timeout(15000),
@@ -237,6 +241,7 @@ async function submit() {
 }
 
 function result() {
+  const total = attempt.order.length;
   const correct = attempt.receipt?.correct ?? questions.filter((q, index) => attempt.answers[index] === q.answer).length;
   const answered = attempt.receipt?.answered ?? Object.keys(attempt.answers).length;
   const percent = Math.round(correct / total * 100);
@@ -271,6 +276,16 @@ function result() {
 
 if (Object.hasOwn(groups, group)) {
   attempt = load();
+  if (attempt && !attempt.finished && attempt.order.length > questionsPerAttempt) {
+    attempt.order = attempt.order.slice(0, questionsPerAttempt);
+    attempt.current = Math.min(attempt.current, questionsPerAttempt - 1);
+    attempt.answers = Object.fromEntries(attempt.order
+      .filter(index => index in attempt.answers)
+      .map(index => [index, attempt.answers[index]]));
+    delete attempt.submissionId;
+    delete attempt.submissionTime;
+    save();
+  }
   if (attempt?.finished) result();
   else if (attempt?.submissionId) finish();
   else if (attempt) quiz();
