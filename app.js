@@ -1,4 +1,4 @@
-﻿const groups = {1: 'Группа 1', 2: 'Группа 2', 3: 'Группа 3', 4: 'Группа 4'};
+﻿const groups = {1: 'ПО-32', 2: 'ПО-33', 3: 'ПО-42', 4: 'ПО-43'};
 const group = new URLSearchParams(location.search).get('group');
 const app = document.querySelector('#app');
 const key = 'oop-csharp-v1-group-' + group;
