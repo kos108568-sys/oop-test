@@ -43,8 +43,11 @@ function setScreen(html, focus = 'h1') {
 function home() {
   setScreen(`
     <section class="hero">
-      <h1>Основы ООП в C#</h1>
-      <p>30 случайных вопросов из банка из 100 по классам, принципам ООП, интерфейсам, делегатам и LINQ.</p>
+      <div class="hero-copy">
+        <h1>Основы <span>ООП в C#</span></h1>
+        <p>30 случайных вопросов из банка из 100 по классам, принципам ООП, интерфейсам, делегатам и LINQ.</p>
+      </div>
+      <div class="hero-art" aria-hidden="true"><span></span><span></span><span></span></div>
     </section>
     <h2 class="section-title">Выберите свою группу</h2>
     <nav class="groups" aria-label="Группы">
@@ -116,14 +119,14 @@ function quiz() {
         </div>
         <p class="muted" id="storage" ${saved ? 'hidden' : ''}>Браузер не сохраняет черновик. Оставьте вкладку открытой до завершения.</p>
       </section>
-      <aside class="panel">
+      <aside class="panel question-index">
         <details ${navOpen ? 'open' : ''}>
           <summary>Все вопросы</summary>
           <nav class="navigator" aria-label="Переход к вопросу">
             ${attempt.order.map((id, step) => `<button data-step="${step}" ${id in attempt.answers ? 'class="answered"' : ''} ${step === position ? 'aria-current="step"' : ''}>${step + 1}</button>`).join('')}
           </nav>
         </details>
-        <button id="finish" style="margin-top: 14px">Завершить тест</button>
+        <button id="finish">Завершить тест</button>
       </aside>
     </div>`);
   app.querySelector('#topic').textContent = question.topic;
@@ -251,8 +254,10 @@ function result() {
       <div class="topic">${groups[group]}</div>
       <h1>Результат теста</h1>
       <p id="student"></p>
-      <p class="score">${correct} из ${total}</p>
-      <p>${percent}% верных ответов · Отвечено на ${answered} из ${total}</p>
+      <div class="result-summary">
+        <p class="score">${correct} из ${total}</p>
+        <p>${percent}% верных ответов · Отвечено на ${answered} из ${total}</p>
+      </div>
       <p class="muted">${attempt.receipt ? 'Результат сохранён в журнале преподавателя.' : 'Результат сохранён только в этом браузере.'}</p>
       <div class="row"><button id="download" class="primary">Скачать отчёт</button><button id="restart">Новая попытка</button></div>
     </section>`);
