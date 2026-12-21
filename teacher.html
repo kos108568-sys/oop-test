@@ -7,7 +7,11 @@
 <title>Кабинет преподавателя — ООП в C#</title>
 <link rel="stylesheet" href="style.css">
 <script src="db-config.js"></script>
-<script type="module" src="teacher.js"></script>
+<script type="module">
+  import('./teacher.js?v=2').catch(() => {
+    document.querySelector('#login-status').textContent = 'Не удалось загрузить форму входа. Обновите страницу.';
+  });
+</script>
 </head>
 <body>
 <header class="site-header"><div class="wrap header-row"><a class="brand" href="./"><span class="mark" aria-hidden="true">C#</span> ООП в C#</a><button id="logout" hidden>Выйти</button></div></header>
@@ -20,6 +24,7 @@
       <div class="row"><button id="login-button" class="primary" disabled>Войти</button><button id="reset" type="button" disabled>Задать или сбросить пароль</button></div>
     </form>
     <p id="login-status" class="muted" role="status">Подключаем вход…</p>
+    <noscript>Для входа включите JavaScript в браузере.</noscript>
   </section>
   <section id="journal" class="panel stack" hidden>
     <h1>Результаты теста</h1>

@@ -1,11 +1,8 @@
-﻿import {initializeApp} from 'https://www.gstatic.com/firebasejs/12.6.0/firebase-app.js';
 import {
-  browserSessionPersistence, initializeAuth, onAuthStateChanged,
+  initializeApp, browserSessionPersistence, initializeAuth, onAuthStateChanged,
   sendPasswordResetEmail, signInWithEmailAndPassword, signOut,
-} from 'https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js';
-import {
   collection, getDocs, getFirestore, orderBy, query,
-} from 'https://www.gstatic.com/firebasejs/12.6.0/firebase-firestore-lite.js';
+} from './vendor/firebase-teacher-12.6.0.js';
 
 const app = initializeApp(databaseConfig);
 const auth = initializeAuth(app, {persistence: browserSessionPersistence});
@@ -75,7 +72,12 @@ async function loadJournal(user) {
   }
 }
 
+const startupTimeout = setTimeout(() => {
+  loginStatus.textContent = 'Сервис входа долго не отвечает. Обновите страницу или попробуйте позже.';
+}, 12000);
+
 onAuthStateChanged(auth, user => {
+  clearTimeout(startupTimeout);
   requestVersion++;
   attempts = [];
   tbody.replaceChildren();

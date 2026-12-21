@@ -25,3 +25,5 @@ Firebase Authentication проверяет пароль. Firestore разреш�
 
 GitHub Pages публикует корень ветки `main`. Правила базы разворачиваются отдельно командой `firebase deploy --only firestore:rules --project oop-test-kos108568`.
 
+Кабинет загружает Firebase JS SDK 12.6.0 из `vendor/firebase-teacher-12.6.0.js` с того же сайта. В сборку входят Firebase App, Authentication и Firestore Lite.
+
