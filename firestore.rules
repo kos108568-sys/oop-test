@@ -17,8 +17,6 @@ service cloud.firestore {
         && attempt.student is string
         && attempt.student.size() > 0 && attempt.student.size() <= 100
         && attempt.submittedAt is timestamp
-        && attempt.submittedAt >= request.time - duration.value(1, 'd')
-        && attempt.submittedAt <= request.time + duration.value(1, 'd')
         && attempt.answers is list && attempt.answers.size() == 100
         && attempt.answers.hasOnly([-2, -1, 0, 1, 2, 3])
         && attempt.total is int && attempt.total == 30

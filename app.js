@@ -5,6 +5,7 @@ const fullscreenLock = document.querySelector('#fullscreen-lock');
 const fullscreenStatus = document.querySelector('#fullscreen-status');
 const key = 'oop-csharp-v1-group-' + group;
 const questionsPerAttempt = 30;
+const examDurationMs = 30 * 60 * 1000;
 const databaseEnabled = Boolean(databaseConfig.projectId);
 const warningMessages = {
   away: 'Вкладка или окно теста потеряли фокус.',
@@ -20,6 +21,25 @@ let away = false;
 let blurTimer;
 let lastDeparture = -Infinity;
 let lastWarning;
+let timerId;
+
+function updateTimer() {
+  if (!examActive || !attempt?.deadline) return;
+  const seconds = Math.max(0, Math.ceil((attempt.deadline - Date.now()) / 1000));
+  const time = String(Math.floor(seconds / 60)).padStart(2, '0') + ':' + String(seconds % 60).padStart(2, '0');
+  for (const element of document.querySelectorAll('.exam-timer')) element.textContent = 'Осталось: ' + time;
+  if (seconds === 0) {
+    clearInterval(timerId);
+    finish();
+    submit();
+  }
+}
+
+function startTimer() {
+  clearInterval(timerId);
+  updateTimer();
+  if (examActive) timerId = setInterval(updateTimer, 1000);
+}
 
 function warningScore() {
   const counts = attempt.warnings ?? {};
@@ -60,7 +80,7 @@ async function enterFullscreen() {
 }
 
 function updateFullscreenLock() {
-  const locked = examActive && attempt.fullscreenRequired && document.fullscreenEnabled &&
+  const locked = examActive && document.fullscreenEnabled &&
     !document.fullscreenElement;
   document.body.classList.toggle('fullscreen-required', Boolean(locked));
   if (locked && !fullscreenLock.open) {
@@ -203,7 +223,7 @@ function start() {
       <a href="./index.html">← Все группы</a>
       <div class="topic">${groups[group]}</div>
       <h1>Тест по ООП</h1>
-      <p>В тесте ${questionsPerAttempt} случайных вопросов. В каждом вопросе выберите один ответ. По окончании можно скачать отчёт.</p>
+      <p>В тесте ${questionsPerAttempt} случайных вопросов. На выполнение отводится 30 минут; по истечении времени результат отправится автоматически. В каждом вопросе выберите один ответ. По окончании можно скачать отчёт.</p>
       <p class="exam-notice">Оставайтесь на вкладке теста. Если выйти из полного экрана, вопросы откроются снова после возврата. За уход со страницы, смену окна, выход из полного экрана и заблокированные действия выдаётся предупреждение. Первое без штрафа, каждое следующее снимает 1 балл.</p>
       <p class="muted">${databaseEnabled
         ? 'Черновик сохраняется в браузере. После завершения имя, группа, ответы и балл попадут в журнал преподавателя.'
@@ -230,6 +250,7 @@ function start() {
       options: questions.map(() => shuffle([0, 1, 2, 3])),
       finished: null,
       warnings: {},
+      deadline: Date.now() + examDurationMs,
     };
     lastWarning = null;
     away = false;
@@ -252,7 +273,7 @@ function quiz() {
   const navOpen = app.querySelector('details')?.open ?? matchMedia('(min-width: 701px)').matches;
   setScreen(`
     <div class="test-layout">
-      <div class="row"><strong>${groups[group]}</strong><button id="fullscreen" type="button" hidden>На весь экран</button></div>
+      <div class="row"><strong>${groups[group]}</strong><span class="exam-timer" role="timer"></span><button id="fullscreen" type="button" hidden>На весь экран</button></div>
       <section class="panel stack">
         <div class="row"><strong>Вопрос ${position + 1} из ${total}</strong><span class="muted" id="count" aria-live="polite">Отвечено ${count} из ${total}</span></div>
         <progress max="${total}" value="${count}" aria-label="Отвечено вопросов"></progress>
@@ -319,6 +340,7 @@ function quiz() {
   app.querySelector('#next').onclick = () => position === total - 1 ? finish() : go(position + 1);
   app.querySelector('#finish').onclick = finish;
   updateFullscreenLock();
+  startTimer();
 }
 
 function go(position) {
@@ -333,6 +355,7 @@ function finish() {
   setScreen(`
     <section class="panel narrow stack">
       <h1>Завершить тест?</h1>
+      <p class="exam-timer" role="timer"></p>
       <p>${remaining ? 'Вопросов без ответа: ' + remaining + '. За них начисляется 0 баллов.' : 'Вы ответили на все вопросы.'}</p>
       <p id="exam-warnings" class="exam-notice" role="status"></p>
       <p id="submission-status" role="status" hidden></p>
@@ -350,6 +373,7 @@ function finish() {
 
 async function submit() {
   examActive = false;
+  clearInterval(timerId);
   document.body.classList.remove('exam-active');
   clearTimeout(blurTimer);
   updateFullscreenLock();
@@ -454,6 +478,10 @@ function result() {
 
 if (Object.hasOwn(groups, group)) {
   attempt = load();
+  if (attempt && !attempt.finished && !attempt.submissionId && !attempt.deadline) {
+    attempt.deadline = Date.now() + examDurationMs;
+    save();
+  }
   if (attempt && !attempt.finished && attempt.order.length > questionsPerAttempt) {
     attempt.order = attempt.order.slice(0, questionsPerAttempt);
     attempt.current = Math.min(attempt.current, questionsPerAttempt - 1);
